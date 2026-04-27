@@ -1,0 +1,321 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { Plus, Trash2, Edit3, Save, X, ArrowUpDown, Search, Pin, Dog } from 'lucide-react';
+
+const COLORS = [
+  { name: 'Yellow', class: 'bg-yellow-200' },
+  { name: 'Blue', class: 'bg-blue-200' },
+  { name: 'Green', class: 'bg-green-200' },
+  { name: 'Pink', class: 'bg-pink-200' },
+  { name: 'Purple', class: 'bg-purple-200' },
+  { name: 'Orange', class: 'bg-orange-200' },
+  { name: 'Red', class: 'bg-red-200' },
+  { name: 'Teal', class: 'bg-teal-200' }
+];
+
+const App = () => {
+  const [notes, setNotes] = useState([
+    {
+      id: 1,
+      title: '고정된 메모 예시 📌',
+      content: '핀 아이콘을 눌러 중요한 메모를 상단에 고정해 보세요! 정사각형 메모지로 더욱 깔끔해졌습니다.',
+      color: 'bg-yellow-200',
+      createdAt: new Date().getTime(),
+      rotation: -1,
+      isPinned: true
+    },
+    {
+      id: 2,
+      title: '귀여운 강아지 스탬프',
+      content: '메모지 오른쪽 하단을 보세요! 귀여운 강아지가 그려져 있어요. 내용이 많아지면 스크롤이 생겨요.',
+      color: 'bg-green-200',
+      createdAt: new Date().getTime() - 1000,
+      rotation: 2,
+      isPinned: false
+    }
+  ]);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingNote, setEditingNote] = useState(null);
+  const [formData, setFormData] = useState({ title: '', content: '', color: COLORS[0].class, isPinned: false });
+  const [sortBy, setSortBy] = useState('newest'); 
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const openModal = (note = null) => {
+    if (note) {
+      setEditingNote(note);
+      setFormData({ 
+        title: note.title, 
+        content: note.content, 
+        color: note.color, 
+        isPinned: note.isPinned 
+      });
+    } else {
+      setEditingNote(null);
+      setFormData({ 
+        title: '', 
+        content: '', 
+        color: COLORS[Math.floor(Math.random() * COLORS.length)].class, 
+        isPinned: false 
+      });
+    }
+    setIsModalOpen(true);
+  };
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (!formData.title.trim() && !formData.content.trim()) return;
+
+    if (editingNote) {
+      setNotes(notes.map(n => 
+        n.id === editingNote.id 
+          ? { ...n, title: formData.title, content: formData.content, color: formData.color, isPinned: formData.isPinned } 
+          : n
+      ));
+    } else {
+      const newNote = {
+        id: Date.now(),
+        title: formData.title || '제목 없음',
+        content: formData.content,
+        color: formData.color,
+        isPinned: formData.isPinned,
+        createdAt: new Date().getTime(),
+        rotation: Math.floor(Math.random() * 6) - 3
+      };
+      setNotes([newNote, ...notes]);
+    }
+    setIsModalOpen(false);
+  };
+
+  const deleteNote = (id) => {
+    setNotes(notes.filter(n => n.id !== id));
+  };
+
+  const togglePin = (id, e) => {
+    e.stopPropagation();
+    setNotes(notes.map(n => n.id === id ? { ...n, isPinned: !n.isPinned } : n));
+  };
+
+  const filteredAndSortedNotes = useMemo(() => {
+    let result = [...notes];
+
+    if (searchTerm) {
+      result = result.filter(n => 
+        n.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        n.content.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    }
+
+    result.sort((a, b) => {
+      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+      if (sortBy === 'newest') return b.createdAt - a.createdAt;
+      if (sortBy === 'oldest') return a.createdAt - b.createdAt;
+      if (sortBy === 'title') return a.title.localeCompare(b.title);
+      return 0;
+    });
+
+    return result;
+  }, [notes, sortBy, searchTerm]);
+
+  return (
+    <div className="min-h-screen bg-slate-100 p-4 md:p-8 font-sans text-slate-800">
+      <header className="max-w-6xl mx-auto mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4 text-center md:text-left">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900 flex items-center justify-center md:justify-start gap-2">
+            <span className="bg-yellow-400 p-1 rounded shadow-sm">Square</span> Notes
+          </h1>
+          <p className="text-slate-500 mt-1">완벽한 비율의 정사각형 메모지!</p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input 
+              type="text" 
+              placeholder="검색..." 
+              className="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400 w-40 md:w-60 shadow-sm transition-all"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+
+          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-full px-4 py-2 shadow-sm">
+            <ArrowUpDown className="w-4 h-4 text-slate-500" />
+            <select 
+              className="text-sm bg-transparent focus:outline-none cursor-pointer font-medium"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              <option value="newest">최신순</option>
+              <option value="oldest">오래된순</option>
+              <option value="title">제목순</option>
+            </select>
+          </div>
+
+          <button 
+            onClick={() => openModal()}
+            className="flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 text-yellow-950 font-bold px-6 py-2 rounded-full shadow-md transition-all active:scale-95"
+          >
+            <Plus className="w-5 h-5" />
+            <span>새 메모</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto pb-12">
+        {filteredAndSortedNotes.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {filteredAndSortedNotes.map((note) => (
+              <div 
+                key={note.id}
+                style={{ transform: `rotate(${note.rotation}deg)` }}
+                className={`${note.color} aspect-square p-6 shadow-lg hover:shadow-xl transition-all group relative flex flex-col border-t-4 border-black/5 overflow-hidden`}
+              >
+                {/* Pin Decor */}
+                <div 
+                  onClick={(e) => togglePin(note.id, e)}
+                  className={`absolute -top-3 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-transform hover:scale-110 z-20 ${note.isPinned ? 'bg-red-500 shadow-md' : 'bg-red-500/20'}`}
+                >
+                   <Pin className={`w-4 h-4 ${note.isPinned ? 'text-white fill-white' : 'text-red-600 opacity-40'}`} />
+                </div>
+
+                {/* Card Mascot (Dog in bottom right of each note) */}
+                <div className="absolute bottom-2 right-2 opacity-10 group-hover:opacity-30 transition-opacity pointer-events-none z-0">
+                  <Dog className="w-16 h-16 text-black" strokeWidth={1.5} />
+                </div>
+
+                <div className="flex justify-between items-start mb-2 mt-1 z-10">
+                  <h2 className="text-lg font-black leading-tight break-words pr-10 line-clamp-2">
+                    {note.title}
+                  </h2>
+                  <div className="flex gap-1 absolute top-5 right-4 opacity-0 group-hover:opacity-100 transition-opacity z-20 bg-inherit/50 backdrop-blur-sm rounded-lg p-1">
+                    <button onClick={() => openModal(note)} className="p-1 hover:bg-black/10 rounded text-slate-700">
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => deleteNote(note.id)} className="p-1 hover:bg-black/10 rounded text-red-600">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Content with Scrollbar */}
+                <div className="flex-grow overflow-y-auto scrollbar-hide mb-4 z-10 pr-1">
+                  <p className="text-slate-700 whitespace-pre-wrap leading-relaxed font-medium text-sm">
+                    {note.content}
+                  </p>
+                </div>
+
+                <div className="mt-auto pt-2 border-t border-black/5 flex justify-between items-center text-[9px] text-slate-600 font-bold uppercase tracking-wider z-10">
+                  <span>{new Date(note.createdAt).toLocaleDateString()}</span>
+                  {note.isPinned && <span className="text-red-600 flex items-center gap-1"><Pin className="w-2 h-2" /> Pinned</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-20 bg-white/50 border-2 border-dashed border-slate-300 rounded-2xl">
+            <p className="text-slate-400 font-medium italic">표시할 메모가 없습니다.</p>
+          </div>
+        )}
+      </main>
+
+      {/* Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
+          <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="flex justify-between items-center p-6 border-b border-slate-100">
+              <h3 className="text-xl font-bold">
+                {editingNote ? '메모 수정' : '새 메모 작성'}
+              </h3>
+              <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <form onSubmit={handleSave}>
+              <div className="p-6 space-y-5">
+                <div>
+                  <label className="block text-[10px] font-black text-slate-400 mb-1.5 uppercase tracking-widest">제목</label>
+                  <input 
+                    type="text"
+                    placeholder="제목을 입력하세요"
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-yellow-400 transition-all font-bold text-lg"
+                    value={formData.title}
+                    onChange={(e) => setFormData({...formData, title: e.target.value})}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-slate-400 mb-1.5 uppercase tracking-widest">내용</label>
+                  <textarea 
+                    rows="5"
+                    placeholder="내용을 입력하세요..."
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-yellow-400 transition-all resize-none font-medium"
+                    value={formData.content}
+                    onChange={(e) => setFormData({...formData, content: e.target.value})}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-slate-400 mb-2 uppercase tracking-widest">색상 선택</label>
+                  <div className="flex flex-wrap gap-2">
+                    {COLORS.map((color) => (
+                      <button
+                        key={color.class}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, color: color.class })}
+                        className={`w-8 h-8 rounded-full border-2 transition-transform hover:scale-110 ${color.class} ${formData.color === color.class ? 'border-slate-800 scale-110 shadow-md' : 'border-transparent'}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                  <div className="flex items-center gap-2 text-sm font-bold text-slate-600">
+                    <Pin className={`w-4 h-4 ${formData.isPinned ? 'text-red-500' : 'text-slate-400'}`} />
+                    상단에 고정하기
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, isPinned: !formData.isPinned })}
+                    className={`w-12 h-6 rounded-full transition-colors relative ${formData.isPinned ? 'bg-red-500' : 'bg-slate-300'}`}
+                  >
+                    <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${formData.isPinned ? 'left-7' : 'left-1'}`} />
+                  </button>
+                </div>
+              </div>
+              
+              <div className="p-6 bg-slate-50 flex gap-3">
+                <button 
+                  type="button" 
+                  onClick={() => setIsModalOpen(false)}
+                  className="flex-1 px-4 py-3 border border-slate-200 rounded-2xl font-bold text-slate-600 hover:bg-white transition-colors"
+                >
+                  취소
+                </button>
+                <button 
+                  type="submit"
+                  className="flex-1 px-4 py-3 bg-yellow-400 hover:bg-yellow-500 text-yellow-950 rounded-2xl font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
+                >
+                  <Save className="w-5 h-5" />
+                  저장하기
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        .scrollbar-hide::-webkit-scrollbar {
+          display: none;
+        }
+        .scrollbar-hide {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      `}} />
+    </div>
+  );
+};
+
+export default App;
